@@ -9,7 +9,7 @@ redirect_from:
   - /research.html
 ---
 
-Chris Soria is a PhD candidate in Demography at the [University of California, Berkeley](https://www.demog.berkeley.edu/graduate-students/christopher-soria/), where he studies how social networks shape health and cognitive aging across diverse populations. His [NIH/NIA F31-funded](/specific-aims/) dissertation examines how social network characteristics influence cognitive decline in older adults. He brings rigorous computational and AI methods to bear on substantive questions about networks, health, and aging. His work has been published in the *American Journal of Epidemiology*, *Public Opinion Quarterly*, *Neuroepidemiology*, and *BMC Geriatrics*, and presented at the Population Association of America (PAA), the American Public Health Association (APHA), and the American Association for Public Opinion Research (AAPOR).
+Chris Soria is a PhD candidate in Demography at the [University of California, Berkeley](https://www.demog.berkeley.edu/graduate-students/christopher-soria/), where he studies how social networks shape health and cognitive aging across diverse populations. His [NIH/NIA F31-funded](/specific-aims/) dissertation examines how social network characteristics influence cognitive decline in older adults. He brings rigorous computational and AI methods to substantive questions about networks, health, and aging. His work has been published in the *American Journal of Epidemiology*, *Public Opinion Quarterly*, *Neuroepidemiology*, and *BMC Geriatrics*, and presented at the Population Association of America (PAA), the American Public Health Association (APHA), and the American Association for Public Opinion Research (AAPOR).
 
 Networks, Health & Aging
 ------
