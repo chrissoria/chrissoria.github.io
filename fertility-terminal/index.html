@@ -34,7 +34,7 @@ header{display:flex;align-items:center;gap:18px;padding:10px 16px;border-bottom:
 .foot{padding:5px 14px;font-size:11px;color:var(--muted);border-top:1px solid var(--line)}
 .panehead{position:absolute;left:52px;font-size:12px;background:rgba(255,255,255,.85);padding:1px 4px;white-space:nowrap}.panehead .x{cursor:pointer;margin-left:6px;font-weight:700;color:#555}
 .zoom{position:absolute;display:flex;gap:0}.zoom button{width:34px;height:24px;border:1px solid #c9d1da;background:#fff;cursor:pointer;font-size:15px}
-@media(max-width:760px){.tick input{width:150px}.quote .px{font-size:18px}.tools{display:none}}
+@media(max-width:760px){html,body{height:auto}#app{height:auto}header{gap:8px;padding:8px 10px}.tick{order:2;width:100%}.tick input{width:100%}#sugg{width:100%}.brand{order:1}.quote{order:3;gap:6px}.quote .nm{font-size:14px}.quote .px{font-size:18px}.quote .meta{font-size:11px;width:100%}.controls{padding:6px 10px;gap:4px}.controls select,.controls button{padding:6px 7px}.tools{display:none}.menubar{padding:2px 4px;flex-wrap:wrap}.menubar>div>button{padding:8px 7px}.menubar .right label,.menubar .right #fs{display:none}.drop{width:min(330px,94vw);left:2px!important}.legend{gap:8px;font-size:11px;padding:4px 8px 0}.ohlc{font-size:11px;padding:2px 8px 0}.ohlc b{margin-right:6px}#canvasbox{flex:none;height:620px}.panehead{left:4px;font-size:10.5px;max-width:calc(100% - 70px);overflow:hidden;text-overflow:ellipsis}.foot{font-size:10.5px}}
 </style>
 </head>
 <body>
@@ -204,7 +204,7 @@ new ResizeObserver(resize).observe($("canvasbox"));
 const PADL=10,PADR=70,XAX=30;
 function niceTicks(lo,hi,n){const span=hi-lo||1,step0=span/n,mag=10**Math.floor(Math.log10(step0)),step=[1,2,2.5,5,10].map(m=>m*mag).find(s=>s>=step0);const out=[];for(let v=Math.ceil(lo/step)*step;v<=hi+1e-9;v+=step)out.push(+v.toFixed(10));return out}
 function draw(){if(!S||!W)return;ctx.clearRect(0,0,W,Hh);document.querySelectorAll(".panehead,.zoom").forEach(x=>x.remove());
- const lower=CALC.filter(c=>!c.def.upper&&!c.def.inmain),nl=lower.length,lh=Math.min(130,Math.max(80,(Hh-XAX)*.2)),mainH=Math.max(160,Hh-XAX-nl*lh);
+ const lower=CALC.filter(c=>!c.def.upper&&!c.def.inmain),nl=lower.length,lh=W<760?Math.max(70,Math.min(95,(Hh-XAX-280)/Math.max(nl,1))):Math.min(130,Math.max(80,(Hh-XAX)*.2)),mainH=Math.max(W<760?280:160,Hh-XAX-nl*lh);
  const cw=W-PADL-PADR,i0=view.i0,i1=view.i1,nb=i1-i0+1,bw=cw/nb,xOf=i=>PADL+(i-i0+.5)*bw,iOf=x=>Math.round((x-PADL)/bw-.5+i0);
  const n=S.C.length,vis=[];for(let i=Math.max(0,i0);i<=Math.min(n-1,i1);i++)vis.push(i);
  const cmpMode=st.cmp.length>0,base=vis.length?S.C[vis[0]]:1;
@@ -275,7 +275,10 @@ cv.addEventListener("mouseleave",()=>{hover=-1;if(geom)geom.mx=undefined;draw()}
 cv.addEventListener("mousedown",e=>{const p=pt(e);if(p.y>geom.mainH)return;if(["trend","rect","fib"].includes(tool))drag={a:{i:p.i,v:p.v}};else if(tool==="hline"){drawings.push({type:"hline",a:{i:p.i,v:p.v}});draw()}else drag={pan:1,x:p.x}});
 window.addEventListener("mouseup",()=>{if(drag&&drag.tmp)drawings.push(drag.tmp);drag=null;draw()});
 cv.addEventListener("wheel",e=>{if(!$("scrollzoom").checked)return;e.preventDefault();if(Math.abs(e.deltaX)>Math.abs(e.deltaY)){const di=Math.round(e.deltaX/geom.bw);view.i0+=di;view.i1+=di;draw()}else zoom(e.deltaY>0?1.12:.89,pt(e).i)},{passive:false});
-let tch=null;cv.addEventListener("touchstart",e=>{tch=e.touches[0].clientX},{passive:true});cv.addEventListener("touchmove",e=>{if(tch===null)return;const di=Math.round((tch-e.touches[0].clientX)/geom.bw);if(di){view.i0+=di;view.i1+=di;tch=e.touches[0].clientX;draw()}},{passive:true});
+let tch=null,pinch=null;const tdist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+cv.addEventListener("touchstart",e=>{if(e.touches.length===2){pinch=tdist(e.touches);tch=null}else{tch=e.touches[0].clientX;const p=pt(e.touches[0]);geom.mx=p.x;geom.my=p.y;hover=Math.max(0,Math.min(S.C.length-1,p.i));buildLegend();draw()}},{passive:true});
+cv.addEventListener("touchmove",e=>{e.preventDefault();if(e.touches.length===2&&pinch){const d=tdist(e.touches);if(Math.abs(d-pinch)>8){const r=cv.getBoundingClientRect(),cx=(e.touches[0].clientX+e.touches[1].clientX)/2-r.left;zoom(pinch/d,geom.iOf(cx));pinch=d}return}if(tch===null)return;const di=Math.round((tch-e.touches[0].clientX)/geom.bw);if(di){view.i0+=di;view.i1+=di;tch=e.touches[0].clientX;draw()}},{passive:false});
+cv.addEventListener("touchend",e=>{if(e.touches.length<2)pinch=null;if(!e.touches.length)tch=null},{passive:true});
 function buildLegendValues(){document.querySelectorAll("#legend .chip[data-edit]").forEach(()=>{});buildLegend()}
 load();
 </script>
