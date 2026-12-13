@@ -222,18 +222,19 @@ function draw(){if(!S||!W)return;ctx.clearRect(0,0,W,Hh);document.querySelectorA
  cmpS.forEach(a=>a&&a.forEach(v=>{if(isFinite(v)){lo=Math.min(lo,v);hi=Math.max(hi,v)}}));
  const ups=CALC.filter(c=>c.def.upper&&!c.def.target);if(!cmpMode)ups.forEach(c=>c.out.forEach(o=>vis.forEach(i=>{const v=o.v[i];if(isFinite(v)){lo=Math.min(lo,v);hi=Math.max(hi,v)}})));
  const tg=D[st.t].f,showT=!cmpMode&&CALC.some(c=>c.def.target)&&tg;if(showT){lo=Math.min(lo,tg.lo80);hi=Math.max(hi,tg.hi80)}
- const pad=(hi-lo)*.08||.05;lo-=pad;hi+=pad;const top=8,y=v=>top+(hi-v)/(hi-lo)*(mainH-top-6);
- geom={xOf,iOf,y,lo,hi,mainH,top,bw,cmpMode,base,lh,lower};
+ const pad=(hi-lo)*.06||.05;lo-=pad;hi+=pad;const top=8,volOn=CALC.some(c=>c.def.inmain),volH=volOn?Math.round(mainH*.16):0,ph=mainH-top-(volOn?volH+30:6),y=v=>top+(hi-v)/(hi-lo)*ph;
+ geom={xOf,iOf,y,lo,hi,mainH,top,ph,bw,cmpMode,base,lh,lower};
  // grid + right axis
  ctx.font="11px -apple-system,Segoe UI,sans-serif";ctx.strokeStyle="#eef0f3";ctx.fillStyle="#56616d";ctx.lineWidth=1;
- for(const t of niceTicks(lo,hi,6)){const yy=Math.round(y(t))+.5;ctx.beginPath();ctx.moveTo(PADL,yy);ctx.lineTo(W-PADR,yy);ctx.stroke();ctx.fillText(cmpMode?t.toFixed(1)+"%":t.toFixed(t<10?2:0),W-PADR+6,yy+4)}
+ for(const t of niceTicks(lo,hi,6)){const yy=Math.round(y(t))+.5;if(yy<top-1||yy>top+ph+1)continue;ctx.beginPath();ctx.moveTo(PADL,yy);ctx.lineTo(W-PADR,yy);ctx.stroke();ctx.fillText(cmpMode?t.toFixed(1)+"%":t.toFixed(t<10?2:0),W-PADR+6,yy+4)}
  // time axis
  const yT=Hh-XAX+4;ctx.fillStyle="#56616d";let lastX=-99,lastY=null;
  for(const i of vis){const k=S.K[i],yr=Math.floor(k/12),mo=k%12,x=xOf(i);let lab=null;if(S.iv==="m"){if(nb>200?mo===0&&yr%(nb>400?5:2)===0:nb>48?mo===0:mo%3===0)lab=mo===0?["Jan",String(yr)]:[MON[mo],""]}else{const step=nb>60?10:nb>25?5:nb>12?2:1;if(yr%step===0)lab=[String(yr),""]}
   if(lab&&x-lastX>50){ctx.strokeStyle="#f3f4f6";ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,Hh-XAX);ctx.stroke();ctx.textAlign="center";ctx.fillText(lab[0],x,yT+8);if(lab[1])ctx.fillText(lab[1],x,yT+20);ctx.textAlign="left";lastX=x}}
  ctx.save();ctx.beginPath();ctx.rect(PADL,0,W-PADL-PADR,mainH);ctx.clip();
  // volume
- if(CALC.some(c=>c.def.inmain)){const vm=Math.max(...vis.map(i=>S.V[i]).filter(isFinite));const vh=mainH*.18;for(const i of vis){const v=S.V[i];if(!isFinite(v))continue;const h=v/vm*vh;ctx.fillStyle=S.C[i]>=S.O[i]?"rgba(42,138,62,.22)":"rgba(200,53,46,.22)";ctx.fillRect(xOf(i)-bw*.35,mainH-h,Math.max(1,bw*.7),h)}}
+ if(volOn){ctx.strokeStyle="#e3e7ec";ctx.beginPath();ctx.moveTo(PADL,mainH-volH-4.5);ctx.lineTo(W-PADR,mainH-volH-4.5);ctx.stroke()}
+ if(CALC.some(c=>c.def.inmain)){const vm=Math.max(...vis.map(i=>S.V[i]).filter(isFinite));const vh=volH;for(const i of vis){const v=S.V[i];if(!isFinite(v))continue;const h=v/vm*vh;ctx.fillStyle=S.C[i]>=S.O[i]?"rgba(42,138,62,.22)":"rgba(200,53,46,.22)";ctx.fillRect(xOf(i)-bw*.35,mainH-h,Math.max(1,bw*.7),h)}}
  // events
  evPts=[];if(st.evt)for(const e of EVENTS){if(e.who&&e.who!==st.t)continue;const i=S.K.findIndex(k=>k>=e.k-(S.iv==="a"?11:0));if(i<i0||i>i1||i<0)continue;const x=xOf(i);ctx.strokeStyle="rgba(122,78,168,.45)";ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,mainH);ctx.stroke();ctx.setLineDash([]);const fy=mainH-22,on=evOpen&&evOpen.e===e;ctx.fillStyle=on?"#4b2a75":"#7a4ea8";ctx.fillRect(x-1,fy,2,18);ctx.beginPath();ctx.moveTo(x+1,fy);ctx.lineTo(x+13,fy+5);ctx.lineTo(x+1,fy+10);ctx.closePath();ctx.fill();evPts.push({x,y:fy+5,e})}
  // bands (BB)
@@ -266,7 +267,7 @@ function draw(){if(!S||!W)return;ctx.clearRect(0,0,W,Hh);document.querySelectorA
   const hd=document.createElement("div");hd.className="panehead";hd.style.top=(y0+2)+"px";const idx=st.inds.indexOf(c.x),hi2=hover>=0?hover:n-1;hd.innerHTML=`<span style="color:#1b6fa8">${c.def.name.replace(/ \(.*\)$/,"")}${c.x.p.length?" ("+c.x.p.join(", ")+")":""}</span> `+c.out.map(o=>`<b style="color:${o.col}">${o.n}:</b> ${f3(o.v[hi2])}`).join(" ")+`<span class="x" data-del="${idx}">×</span>`;hd.onclick=e=>{if(e.target.dataset.del!==undefined){st.inds.splice(+e.target.dataset.del,1);buildLegend();save();draw()}else editParams(idx)};$("canvasbox").appendChild(hd)});
  // crosshair
  if(hover>=0&&hover<n&&geom.mx!==undefined){const x=xOf(hover);ctx.strokeStyle="#55606b";ctx.setLineDash(tool==="cross"?[]:[3,3]);ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,Hh-XAX);ctx.stroke();if(tool==="cross"||geom.my<mainH){ctx.beginPath();ctx.moveTo(PADL,geom.my);ctx.lineTo(W-PADR,geom.my);ctx.stroke()}ctx.setLineDash([]);const lab=S.X[hover];ctx.font="11px sans-serif";const tw=ctx.measureText(lab).width+12;ctx.fillStyle="#1b5f8c";ctx.fillRect(x-tw/2,Hh-XAX+2,tw,17);ctx.fillStyle="#fff";ctx.textAlign="center";ctx.fillText(lab,x,Hh-XAX+14);ctx.textAlign="left";
-  if(geom.my<mainH){const v=hi-(geom.my-top)/(mainH-top-6)*(hi-lo);ctx.fillStyle="#56616d";ctx.fillRect(W-PADR+2,geom.my-9,PADR-4,18);ctx.fillStyle="#fff";ctx.fillText(cmpMode?v.toFixed(2)+"%":v.toFixed(3),W-PADR+6,geom.my+4)}}
+  if(geom.my<mainH){const v=hi-(geom.my-top)/ph*(hi-lo);ctx.fillStyle="#56616d";ctx.fillRect(W-PADR+2,geom.my-9,PADR-4,18);ctx.fillStyle="#fff";ctx.fillText(cmpMode?v.toFixed(2)+"%":v.toFixed(3),W-PADR+6,geom.my+4)}}
  const hI=hover>=0&&hover<n?hover:n-1;$("ohlc").innerHTML=`<span style="margin-right:12px">${S.X[hI]}</span>O <b>${S.O[hI].toFixed(3)}</b>H <b style="color:var(--up)">${S.H[hI].toFixed(3)}</b>L <b style="color:var(--down)">${S.L[hI].toFixed(3)}</b>C <b>${S.C[hI].toFixed(3)}</b>Births <b>${isFinite(S.V[hI])?Math.round(S.V[hI]).toLocaleString()+(S.iv==="a"?"k":""):"–"}</b>${S.raw&&S.raw[hI]!=null?`Month's own TFR <b>${S.raw[hI].toFixed(2)}</b>`:""}`;
 }
 function drawShape(d){const{xOf,y}=geom;const vy=v=>y(v);ctx.strokeStyle="#1b6fa8";ctx.lineWidth=1.5;ctx.beginPath();
@@ -278,7 +279,7 @@ function drawShape(d){const{xOf,y}=geom;const vy=v=>y(v);ctx.strokeStyle="#1b6fa
 function evHit(x,y){let best=null,bd=22;for(const p of evPts){const d=Math.hypot(p.x+5-x,p.y-y);if(d<bd){bd=d;best=p}}return best}
 function showEv(p,pin){const c=$("evcard");if(!p){if(!evOpen||!evOpen.pin){c.style.display="none";evOpen=null}return}evOpen={e:p.e,pin};const e=p.e;c.innerHTML=`<b>${e.lab}</b><small>${MON[e.k%12]} ${Math.floor(e.k/12)}${e.who?" · $"+e.who:""}</small><div>${e.d}</div>`;c.style.display="block";const w=c.offsetWidth;c.style.left=Math.max(4,Math.min(p.x-w/2,W-w-4))+"px";c.style.top=Math.max(4,p.y-c.offsetHeight-14)+"px"}
 function zoom(f,c){const n=S.C.length,span=Math.max(8,Math.min(n+20,(view.i1-view.i0)*f));view.i0=Math.round(c-(c-view.i0)*span/(view.i1-view.i0));view.i1=Math.round(view.i0+span);if(view.i0<-10){view.i1-=view.i0+10;view.i0=-10}if(view.i1>n+40){view.i0-=view.i1-n-40;view.i1=n+40}draw()}
-function pt(e){const r=cv.getBoundingClientRect(),x=e.clientX-r.left,yv=e.clientY-r.top;return{x,y:yv,i:geom.iOf(x),v:geom.hi-(yv-geom.top)/(geom.mainH-geom.top-6)*(geom.hi-geom.lo)}}
+function pt(e){const r=cv.getBoundingClientRect(),x=e.clientX-r.left,yv=e.clientY-r.top;return{x,y:yv,i:geom.iOf(x),v:geom.hi-(yv-geom.top)/geom.ph*(geom.hi-geom.lo)}}
 cv.addEventListener("mousemove",e=>{if(!geom)return;const p=pt(e);const eh=evHit(p.x,p.y);cv.style.cursor=eh?"pointer":"";if(!drag)showEv(eh,false);geom.mx=p.x;geom.my=p.y;hover=Math.max(0,Math.min(S.C.length-1,p.i));
  if(drag){if(drag.pan){const di=Math.round((drag.x-p.x)/geom.bw);if(di){view.i0+=di;view.i1+=di;drag.x-=di*geom.bw}}else drag.tmp={type:tool,a:drag.a,b:{i:p.i,v:p.v}}}buildLegendValues();draw()});
 cv.addEventListener("mouseleave",()=>{hover=-1;if(geom)geom.mx=undefined;draw()});
