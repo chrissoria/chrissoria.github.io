@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fertility Terminal</title>
+<title>Demographic Terminal</title>
 <style>
 :root{--bg:#fff;--ink:#1f2933;--muted:#6b7785;--line:#e3e7ec;--panel:#f4f5f7;--blue:#1b6fa8;--up:#2a8a3e;--down:#c8352e;--sma1:#e8662c;--sma2:#1b84b4;--sma3:#e2d32a}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
@@ -40,8 +40,8 @@ header{display:flex;align-items:center;gap:18px;padding:10px 16px;border-bottom:
 <body>
 <div id="app">
 <header>
-  <div class="brand">FERTILITY <span>TERMINAL</span></div>
-  <div class="tick"><input id="tin" placeholder="Country or code (e.g. USA, Korea)" autocomplete="off"><div id="sugg"></div></div>
+  <div class="brand">DEMOGRAPHIC <span>TERMINAL</span></div>
+  <div class="tick"><input id="tin" placeholder="Ticker or place (TFR$USA, E0$JPN, POP$NYC)" autocomplete="off"><div id="sugg"></div></div>
   <div class="quote" id="quote"></div>
 </header>
 <div class="controls">
@@ -59,7 +59,7 @@ header{display:flex;align-items:center;gap:18px;padding:10px 16px;border-bottom:
       <div><button data-menu="evt">Events</button></div>
       <div class="right"><label><input type="checkbox" id="scrollzoom" checked> Scroll to pan/zoom</label><a id="refresh">Refresh ⟳</a><a id="fs">Full screen ⧉</a></div>
       <div class="drop" id="drop-ind"><input id="isearch" placeholder="Search indicators"><div id="ilist"></div></div>
-      <div class="drop" id="drop-cmp"><input id="csearch" placeholder="Add a country to compare"><div id="clist"></div></div>
+      <div class="drop" id="drop-cmp"><input id="csearch" placeholder="Add a series to compare"><div id="clist"></div></div>
       <div class="drop" id="drop-evt"><div id="elist"></div></div>
     </div>
     <div class="legend" id="legend"></div>
@@ -72,7 +72,11 @@ header{display:flex;align-items:center;gap:18px;padding:10px 16px;border-bottom:
 <script src="data.js"></script>
 <script>
 "use strict";
-const D=window.FT_DATA, $=id=>document.getElementById(id);
+const D=window.FT_DATA, $=id=>document.getElementById(id), MS=window.FT_MEAS||{};
+const meas=()=>MS[D[st.t].ms]||{label:"",unit:"",dec:3,vol:"Volume",short:""};
+function fv(v,dec){dec=dec??meas().dec;return isFinite(v)?(dec===0?Math.round(v).toLocaleString():v.toFixed(dec)):"–"}
+function fax(v){const d=meas().dec,a=Math.abs(v);if(a>=1e6)return(v/1e6).toFixed(a>=1e8?0:2)+"M";if(a>=1e4)return(v/1e3).toFixed(a>=1e5?0:1)+"k";return d===0?Math.round(v).toLocaleString():v.toFixed(Math.min(2,d))}
+const ftag=v=>meas().dec===0?fax(v):fv(v);
 const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const COLORS=["#e8662c","#1b84b4","#d6c419","#8e44ad","#16a085","#c0392b","#2c3e50","#d35400"];
 const CMPC=["#8e44ad","#16a085","#d35400","#2c3e50","#c0392b"];
@@ -113,32 +117,32 @@ const IND={
  STOS:{cat:"Momentum",name:"Stochastics Slow",params:[14,3],zones:[80,20],calc:(s,[p,d])=>{const k=sma(stochK(s.H,s.L,s.C,p),d);return[{n:"%K slow",v:k},{n:"%D slow",v:sma(k,d)}]}},
  UO:{cat:"Momentum",name:"Ultimate Oscillator",params:[7,14,28],zones:[70,30],calc:(s,[a,b,c])=>{const{H,L,C}=s,bp=C.map((x,i)=>i?x-Math.min(L[i],C[i-1]):0),t=tr(H,L,C),f=p=>{const sb=sma(bp,p),st=sma(t,p);return sb.map((v,i)=>v/st[i])};const A=f(a),B=f(b),Cc=f(c);return[{n:"Ultimate Osc",v:A.map((v,i)=>100*(4*v+2*B[i]+Cc[i])/7)}]}},
  WILLR:{cat:"Momentum",name:"Williams %R",params:[14],zones:[-20,-80],calc:(s,[p])=>[{n:`%R (${p})`,v:s.C.map((c,i)=>{if(i<p-1)return NaN;const h=hh(s.H,p,i),l=ll(s.L,p,i);return h===l?-50:-100*(h-c)/(h-l)})}]},
- VOL:{cat:"Births",name:"Births bars",params:[],inmain:1,calc:()=>[]},
- VSMA:{cat:"Births",name:"Births moving average",params:[12],calc:(s,[p])=>[{n:"Births",v:s.V,hist:1},{n:`Births SMA (${p})`,v:sma(s.V,p)}]},
- OBV:{cat:"Births",name:"Cumulative births on rising months (OBV)",params:[],calc:s=>{let o=0;return[{n:"OBV",v:s.C.map((c,i)=>(i&&(o+=c>s.C[i-1]?s.V[i]:c<s.C[i-1]?-s.V[i]:0),o))}]}},
- AD:{cat:"Births",name:"Births-weighted position in range (A/D)",params:[],calc:s=>{let a=0;return[{n:"A/D",v:s.C.map((c,i)=>{const r=s.H[i]-s.L[i];a+=r?((c-s.L[i])-(s.H[i]-c))/r*s.V[i]:0;return a})}]}},
- CMF:{cat:"Births",name:"Births-weighted range position, 20-period (CMF)",params:[20],calc:(s,[p])=>{const mfv=s.C.map((c,i)=>{const r=s.H[i]-s.L[i];return r?((c-s.L[i])-(s.H[i]-c))/r*s.V[i]:0}),a=sma(mfv,p),b=sma(s.V,p);return[{n:`CMF (${p})`,v:a.map((v,i)=>v/b[i])}]}},
- MFI:{cat:"Births",name:"Births-weighted RSI (MFI)",params:[14],zones:[80,20],calc:(s,[p])=>{const tp=s.C.map((c,i)=>(s.H[i]+s.L[i]+c)/3),o=nan(tp.length);for(let i=p;i<tp.length;i++){let po=0,ne=0;for(let j=i-p+1;j<=i;j++){const f=tp[j]*s.V[j];if(tp[j]>tp[j-1])po+=f;else if(tp[j]<tp[j-1])ne+=f}o[i]=ne?100-100/(1+po/ne):100}return[{n:`MFI (${p})`,v:o}]}},
- VROC:{cat:"Births",name:"Births rate of change",params:[12],calc:(s,[p])=>[{n:`VROC (${p})`,v:s.V.map((v,i)=>i>=p?100*(v/s.V[i-p]-1):NaN)}]},
- FORCE:{cat:"Births",name:"TFR change × births (Force Index)",params:[13],calc:(s,[p])=>[{n:`Force (${p})`,v:ema(s.C.map((c,i)=>i?(c-s.C[i-1])*s.V[i]:0),p)}]},
- BELOW:{cat:"Global",name:"Share of countries below replacement (2.1)",params:[],breadth:1,calc:s=>[{n:"% below 2.1",v:breadth(s,"below")}]},
- ADV:{cat:"Global",name:"Countries rising minus falling, cumulative",params:[],breadth:1,calc:s=>[{n:"Rising − falling",v:breadth(s,"ad")}]},
- REPL:{cat:"Benchmarks",name:"Replacement level (2.1)",upper:1,params:[],calc:s=>[{n:"Replacement 2.1",v:s.C.map(()=>2.1)}]},
- TGT:{cat:"Benchmarks",name:"10-year model target",upper:1,params:[],target:1,calc:()=>[]},
+ VOL:{cat:"Volume",name:"Volume bars (births or deaths)",params:[],inmain:1,calc:()=>[]},
+ VSMA:{cat:"Volume",name:"Volume moving average",params:[12],calc:(s,[p])=>[{n:meas().vol,v:s.V,hist:1},{n:`${meas().vol} SMA (${p})`,v:sma(s.V,p)}]},
+ OBV:{cat:"Volume",name:"Cumulative volume on rising periods (OBV)",params:[],calc:s=>{let o=0;return[{n:"OBV",v:s.C.map((c,i)=>(i&&(o+=c>s.C[i-1]?s.V[i]:c<s.C[i-1]?-s.V[i]:0),o))}]}},
+ AD:{cat:"Volume",name:"Volume-weighted position in range (A/D)",params:[],calc:s=>{let a=0;return[{n:"A/D",v:s.C.map((c,i)=>{const r=s.H[i]-s.L[i];a+=r?((c-s.L[i])-(s.H[i]-c))/r*s.V[i]:0;return a})}]}},
+ CMF:{cat:"Volume",name:"Volume-weighted range position (CMF)",params:[20],calc:(s,[p])=>{const mfv=s.C.map((c,i)=>{const r=s.H[i]-s.L[i];return r?((c-s.L[i])-(s.H[i]-c))/r*s.V[i]:0}),a=sma(mfv,p),b=sma(s.V,p);return[{n:`CMF (${p})`,v:a.map((v,i)=>v/b[i])}]}},
+ MFI:{cat:"Volume",name:"Volume-weighted RSI (MFI)",params:[14],zones:[80,20],calc:(s,[p])=>{const tp=s.C.map((c,i)=>(s.H[i]+s.L[i]+c)/3),o=nan(tp.length);for(let i=p;i<tp.length;i++){let po=0,ne=0;for(let j=i-p+1;j<=i;j++){const f=tp[j]*s.V[j];if(tp[j]>tp[j-1])po+=f;else if(tp[j]<tp[j-1])ne+=f}o[i]=ne?100-100/(1+po/ne):100}return[{n:`MFI (${p})`,v:o}]}},
+ VROC:{cat:"Volume",name:"Volume rate of change",params:[12],calc:(s,[p])=>[{n:`VROC (${p})`,v:s.V.map((v,i)=>i>=p?100*(v/s.V[i-p]-1):NaN)}]},
+ FORCE:{cat:"Volume",name:"Change × volume (Force Index)",params:[13],calc:(s,[p])=>[{n:`Force (${p})`,v:ema(s.C.map((c,i)=>i?(c-s.C[i-1])*s.V[i]:0),p)}]},
+ BELOW:{cat:"Global",only:"TFR",name:"Share of countries below replacement (2.1)",params:[],breadth:1,calc:s=>D[st.t].ms==="TFR"?[{n:"% below 2.1",v:breadth(s,"below")}]:[]},
+ ADV:{cat:"Global",name:"Places rising minus falling, cumulative (same measure)",params:[],breadth:1,calc:s=>[{n:"Rising − falling",v:breadth(s,"ad")}]},
+ REPL:{cat:"Benchmarks",only:"TFR",name:"Replacement level (2.1)",upper:1,params:[],calc:s=>D[st.t].ms==="TFR"?[{n:"Replacement 2.1",v:s.C.map(()=>2.1)}]:[]},
+ TGT:{cat:"Benchmarks",name:"Model target (where available)",upper:1,params:[],target:1,calc:()=>[]},
 };
-const CATS=["Benchmarks","Momentum","Trend","Births","Global"];
+const CATS=["Benchmarks","Momentum","Trend","Volume","Global"];
 
 // ---------- data series ----------
 function series(t,iv){const d=D[t];if(!d)return null;
- if(iv==="m"&&d.m){const m=d.m,[y0,m0]=m.start.split("-").map(Number),n=m.close.length,O=[],H=[],L=[],C=[],V=[],X=[],K=[];
-  for(let i=0;i<n;i++){const c=m.close[i];if(c==null)continue;const o=i?(m.close[i-1]??c):c;const w=[o,c];for(let j=Math.max(0,i-2);j<=i;j++)if(m.close[j]!=null)w.push(m.close[j]);
-   O.push(o);C.push(c);H.push(Math.max(...w));L.push(Math.min(...w));V.push(m.births[i]??NaN);const mm=(m0-1+i)%12,yy=y0+Math.floor((m0-1+i)/12);X.push(MON[mm]+" "+yy);K.push(yy*12+mm)}
-  return{O,H,L,C,V,X,K,iv:"m",raw:m.raw}}
+ if(iv==="m"&&d.m){const m=d.m,[y0,m0]=m.start.split("-").map(Number),n=m.c.length,O=[],H=[],L=[],C=[],V=[],X=[],K=[],RAW=[];
+  for(let i=0;i<n;i++){const c=m.c[i];if(c==null)continue;let o,hi,lo;if(m.o){o=m.o[i]??c;hi=m.h[i]??c;lo=m.l[i]??c}else{o=i?(m.c[i-1]??c):c;const w=[o,c];for(let j=Math.max(0,i-2);j<=i;j++)if(m.c[j]!=null)w.push(m.c[j]);hi=Math.max(...w);lo=Math.min(...w)}
+   O.push(o);C.push(c);H.push(hi);L.push(lo);V.push(m.vol?(m.vol[i]??NaN):NaN);RAW.push(m.raw?m.raw[i]:null);const mm=(m0-1+i)%12,yy=y0+Math.floor((m0-1+i)/12);X.push(MON[mm]+" "+yy);K.push(yy*12+mm)}
+  return{O,H,L,C,V,X,K,iv:"m",raw:m.raw?RAW:null}}
  const a=d.a;if(!a)return null;const O=[],H=[],L=[],C=[],V=[],X=[],K=[];
- for(let i=0;i<a.tfr.length;i++){const c=a.tfr[i];if(c==null)continue;const o=i?(a.tfr[i-1]??c):c;O.push(o);C.push(c);H.push(Math.max(o,c));L.push(Math.min(o,c));V.push(a.births[i]??NaN);X.push(String(a.start+i));K.push((a.start+i)*12)}
+ for(let i=0;i<a.v.length;i++){const c=a.v[i];if(c==null)continue;const o=i?(a.v[i-1]??c):c;O.push(o);C.push(c);H.push(Math.max(o,c));L.push(Math.min(o,c));V.push(a.vol[i]??NaN);X.push(String(a.start+i));K.push((a.start+i)*12)}
  return{O,H,L,C,V,X,K,iv:"a"}}
 let breadthCache={};
-function breadth(s,kind){const key=s.iv+kind;if(!breadthCache[key]){const all={};for(const t in D){const z=series(t,s.iv);if(!z)continue;z.K.forEach((k,i)=>{(all[k]??=[]).push([z.C[i],i?z.C[i]-z.C[i-1]:0])})}
+function breadth(s,kind){const ms=D[st.t].ms,key=ms+s.iv+kind;if(!breadthCache[key]){const all={};for(const t in D){if(D[t].ms!==ms||t.split("$").length>2)continue;const z=series(t,s.iv);if(!z)continue;z.K.forEach((k,i)=>{(all[k]??=[]).push([z.C[i],i?z.C[i]-z.C[i-1]:0])})}
   const ks=Object.keys(all).map(Number).sort((a,b)=>a-b);let ad=0;const map={};for(const k of ks){const v=all[k];if(kind==="below")map[k]=100*v.filter(x=>x[0]<2.1).length/v.length;else{ad+=v.filter(x=>x[1]>0).length-v.filter(x=>x[1]<0).length;map[k]=ad}}breadthCache[key]=map}
  return s.K.map(k=>breadthCache[key][k]??NaN)}
 
@@ -151,47 +155,55 @@ const EVENTS=[
  {k:1973*12,lab:"Roe v. Wade",who:"USA",d:"US Supreme Court establishes a federal right to abortion."},
  {k:1979*12+8,lab:"One-child policy",who:"CHN",d:"China begins its one-child policy (formalized 1980)."},
  {k:2016*12,lab:"Two-child policy",who:"CHN",d:"China allows all couples two children."},
- {k:2021*12+4,lab:"Three-child policy",who:"CHN",d:"China allows three children; fertility kept falling."}];
-const DEF={t:"USA",iv:"m",ct:"candle",range:"MAX",inds:[{id:"SMA",p:[12]},{id:"SMA",p:[36]},{id:"SMA",p:[60]},{id:"VOL",p:[]},{id:"TGT",p:[]},{id:"RSI",p:[14]},{id:"MACD",p:[12,26,9]}],cmp:[],evt:true};
-let st=null;try{st=JSON.parse(localStorage.getItem("ft-state")||"null")}catch{}st=st||structuredClone(DEF);
+ {k:2021*12+4,lab:"Three-child policy",who:"CHN",d:"China allows three children; fertility kept falling."},
+ {k:2022*12+4,lab:"Asylum-seeker arrivals rise",who:"NYC",d:"From spring 2022, large numbers of asylum seekers arrived in New York City; the city opened emergency centers (HERRCs) and the shelter count climbed through 2024."}];
+const DEF={t:"TFR$USA",iv:"m",ct:"candle",range:"MAX",inds:[{id:"SMA",p:[12]},{id:"SMA",p:[36]},{id:"SMA",p:[60]},{id:"VOL",p:[]},{id:"TGT",p:[]},{id:"RSI",p:[14]},{id:"MACD",p:[12,26,9]}],cmp:[],evt:true};
+let st=null;try{st=JSON.parse(localStorage.getItem("dt-state")||"null")}catch{}st=st||structuredClone(DEF);
 let evPts=[],evOpen=null,S=null,view={i0:0,i1:0},tool="cursor",drawings=[],hover=-1,drag=null;
-function save(){try{localStorage.setItem("ft-state",JSON.stringify(st))}catch{}}
-function load(){if(!D[st.t])st.t="USA";if(st.iv==="m"&&!D[st.t].m)st.iv="a";if(st.iv==="a"&&!D[st.t].a)st.iv="m";S=series(st.t,st.iv);$("interval").value=st.iv;$("interval").querySelector('[value=m]').disabled=!D[st.t].m;$("ctype").value=st.ct;applyRange();quote();buildLegend();save();draw()}
+function save(){try{localStorage.setItem("dt-state",JSON.stringify(st))}catch{}}
+function load(){if(!D[st.t])st.t="TFR$USA";if(st.iv==="m"&&!D[st.t].m)st.iv="a";if(st.iv==="a"&&!D[st.t].a)st.iv="m";S=series(st.t,st.iv);$("interval").value=st.iv;$("interval").querySelector('[value=m]').disabled=!D[st.t].m;$("ctype").value=st.ct;applyRange();quote();buildLegend();save();draw()}
 function applyRange(){const n=S.C.length,per=S.iv==="m"?12:1,map={"1Y":1,"5Y":5,"10Y":10,"25Y":25,"MAX":1e9};const k=Math.max(8,Math.min(n,Math.round(map[st.range]*per)));view={i0:n-k,i1:n-1+(S.iv==="m"?6:2)};document.querySelectorAll("#ranges button").forEach(b=>b.classList.toggle("on",b.dataset.r===st.range))}
 const f3=v=>isFinite(v)?(Math.abs(v)>=1000?v.toLocaleString(undefined,{maximumFractionDigits:0}):v.toFixed(Math.abs(v)<10?3:1)):"–";
-function quote(){const d=D[st.t],n=S.C.length,c=S.C[n-1],p=S.C[n-2],ch=c-p,pc=100*ch/p,per=S.iv==="m"?12:10,w=S.C.slice(-per);
- $("quote").innerHTML=`<span class="nm">${d.name} <small style="color:#6b7785">${st.t}</small></span><span class="px">${c.toFixed(3)}</span><span class="chg" style="color:${ch>=0?"var(--up)":"var(--down)"}">${ch>=0?"+":""}${ch.toFixed(3)} (${pc>=0?"+":""}${pc.toFixed(2)}%)</span><span class="meta">As of ${S.X[n-1]} · ${S.iv==="m"?"12-mo TFR":"Annual TFR"} · ${S.iv==="m"?"12-mo":"10-yr"} range ${Math.min(...w).toFixed(3)}–${Math.max(...w).toFixed(3)}${d.f?` · Model target ${d.f.target} (${d.f.window})`:""}</span>`;
- $("foot").innerHTML=`Level = total fertility rate (births per woman). ${S.iv==="m"?"Monthly: level is the trailing 12-month TFR; candle starts at last month's level, wick spans the last three months' levels. Bars = births in the month. Source: Human Fertility Database (STFF).":"Annual: candle runs from last year's TFR to this year's. Bars = births (thousands). Sources: national vital statistics via the Human Fertility Database from 2000 where available (NCHS for the United States), UN World Population Prospects 2024 otherwise; each source runs to its latest release."} Target = 10-year pooled-model forecast with 80% range. Indicators are standard technical-analysis formulas applied to fertility; they describe past movement and do not predict it. Data built ${window.FT_META?.built||""}.`}
+function quote(){const d=D[st.t],M=meas(),n=S.C.length,c=S.C[n-1],p=S.C[n-2],ch=c-p,pc=100*ch/p,per=S.iv==="m"?12:10,w=S.C.slice(-per);
+ $("quote").innerHTML=`<span class="nm">${d.name} <small style="color:#6b7785">${st.t}</small></span><span class="px">${fv(c)}</span><span class="chg" style="color:${ch>=0?"var(--up)":"var(--down)"}">${ch>=0?"+":""}${fv(ch)} (${pc>=0?"+":""}${pc.toFixed(2)}%)</span><span class="meta">As of ${S.X[n-1]} · ${M.label} (${M.unit}) · ${S.iv==="m"?"12-mo":"10-yr"} range ${fv(Math.min(...w))}–${fv(Math.max(...w))}${d.f?` · ${d.f.label} ${d.f.target} (${d.f.window})`:""}</span>`;
+ $("foot").innerHTML=footText(d,M)+` Indicators are standard technical-analysis formulas applied to demographic series; they describe past movement and do not predict it. Data built ${window.FT_META?.built||""}.`}
+function footText(d,M){const ms=d.ms,t=st.t;
+ if(t==="POP$NYC$SHELTERS")return S.iv==="m"?"People sleeping in NYC Department of Homeless Services shelters, from the DHS daily report (Aug 2013 on). Each monthly candle opens on the month's first day and closes on its last; the wick spans the month's highest and lowest nights.":"Annual average of the DHS daily shelter count.";
+ if(t==="POP$NYC$SHELTERS$ALL")return "Average daily overnight census in all city-administered facilities (DHS, HRA, HPD, DYCD and emergency centers), from NYC's Local Law 79 monthly report (May 2023 on). The cover-page figure Kalshi's shelter market settles on. Candles run from last month's level to this month's.";
+ if(ms==="TFR")return S.iv==="m"?"Level = trailing 12-month total fertility rate; candle starts at last month's level, wick spans the last three months' levels. Bars = births in the month. Source: Human Fertility Database (STFF). Target = 10-year pooled-model forecast with 80% range.":"Annual total fertility rate; candle runs from last year's level to this year's. Bars = births (thousands). National vital statistics via the Human Fertility Database from 2000 where available (NCHS for the US), UN World Population Prospects 2024 otherwise. Target = 10-year pooled-model forecast with 80% range.";
+ if(ms.startsWith("E0"))return `${M.label}, years. Bars = deaths (thousands). Source: UN World Population Prospects 2024 (estimates to 2023). Target = our model's frozen forecast for 2033 (life expectancy project; recorded Dec 2026).`;
+ if(ms==="POP")return d.g==="USA"||d.g==="NYC"?"Resident population on July 1, US Census Bureau estimates (Vintage 2019 for 2010-2019, Vintage 2025 for 2020-2025). Bars = births (thousands).":"Population on July 1, UN World Population Prospects 2024 (estimates to 2023). Bars = births (thousands).";
+ return ""}
 
 // ---------- legend & menus ----------
 function computeAll(){return st.inds.map(x=>({x,def:IND[x.id],out:IND[x.id].calc(S,x.p)}))}
 let CALC=[];
 function buildLegend(){CALC=computeAll();const up=CALC.filter(c=>c.def.upper||c.def.inmain);let ci=0;
- $("legend").innerHTML=up.map((c,k)=>{const idx=st.inds.indexOf(c.x);if(c.def.target)return`<span class="chip" style="color:#7a4ea8">Model 10Y target <span class="x" data-del="${idx}">×</span></span>`;if(c.def.inmain)return`<span class="chip" style="color:#8898a8">Births bars <span class="x" data-del="${idx}">×</span></span>`;
+ $("legend").innerHTML=up.map((c,k)=>{const idx=st.inds.indexOf(c.x);if(c.def.target)return`<span class="chip" style="color:#7a4ea8">${D[st.t].f?D[st.t].f.label:"No model target for this series"} <span class="x" data-del="${idx}">×</span></span>`;if(c.def.inmain)return`<span class="chip" style="color:#8898a8">${meas().vol} bars <span class="x" data-del="${idx}">×</span></span>`;
   return c.out.map((o,j)=>{const col=c.x.col||(c.x.col=COLORS[(ci++)%COLORS.length]);o.col=j?shade(col,j):col;const v=o.v[Math.min(o.v.length-1,hover>=0?hover:o.v.length-1)];return`<span class="chip" style="color:${o.col}" data-edit="${idx}">${o.n} <span class="v">${f3(v)}</span>${j===c.out.length-1?` <span class="x" data-del="${idx}">×</span>`:""}</span>`}).join("")}).join("")+st.cmp.map((t,k)=>`<span class="chip" style="color:${CMPC[k%CMPC.length]}">${t} ${D[t]?.name||""} <span class="x" data-cdel="${k}">×</span></span>`).join("")}
 function shade(c,j){return["#999",c+"aa","#555"][j%3]}
 $("legend").onclick=e=>{const d=e.target.dataset;if(d.del!==undefined){st.inds.splice(+d.del,1);buildLegend();save();draw()}else if(d.cdel!==undefined){st.cmp.splice(+d.cdel,1);buildLegend();save();draw()}else{const ch=e.target.closest("[data-edit]");if(ch)editParams(+ch.dataset.edit)}};
 function editParams(i){const x=st.inds[i];if(!x||!IND[x.id].params.length)return;const v=prompt(`${IND[x.id].name}: parameters (comma-separated)`,x.p.join(", "));if(v===null)return;const p=v.split(",").map(Number).filter(isFinite);if(p.length===IND[x.id].params.length){x.p=p;buildLegend();save();draw()}}
 let openCat={Momentum:true,Benchmarks:true};
-function buildInd(){const q=$("isearch").value.toLowerCase();$("ilist").innerHTML=CATS.map(c=>{const items=Object.entries(IND).filter(([k,d])=>d.cat===c&&(!q||d.name.toLowerCase().includes(q)));if(!items.length)return"";const open=q||openCat[c];
+function buildInd(){const q=$("isearch").value.toLowerCase();$("ilist").innerHTML=CATS.map(c=>{const items=Object.entries(IND).filter(([k,d])=>d.cat===c&&(!d.only||d.only===D[st.t].ms)&&(!q||d.name.toLowerCase().includes(q)));if(!items.length)return"";const open=q||openCat[c];
  return`<div class="cat" data-cat="${c}"><b>${open?"−":"+"}</b>${c}</div>`+(open?items.map(([k,d])=>`<div class="item ${st.inds.some(x=>x.id===k)?"act":""}" data-add="${k}">${d.name}<small>${d.upper||d.inmain?"Upper indicator":"Lower indicator"}${d.params.length?" · "+d.params.join(", "):""}</small></div>`).join(""):"")}).join("")}
 $("ilist").onclick=e=>{const c=e.target.closest("[data-cat]");if(c){openCat[c.dataset.cat]=!openCat[c.dataset.cat];buildInd();return}const a=e.target.closest("[data-add]");if(a){const id=a.dataset.add;if(["VOL","TGT","REPL","BELOW","ADV"].includes(id)&&st.inds.some(x=>x.id===id))return;st.inds.push({id,p:[...IND[id].params]});buildLegend();buildInd();save();draw()}};
 $("isearch").oninput=buildInd;
-function buildCmp(){const q=$("csearch").value.toLowerCase();const list=Object.entries(D).filter(([t,d])=>t!==st.t&&(st.iv==="a"?d.a:d.m)&&(!q||t.toLowerCase().includes(q)||d.name.toLowerCase().includes(q))).slice(0,40);
- $("clist").innerHTML=`<div class="item ${st.cmpPct?"act":""}" data-pct="1">${st.cmpPct?"☑":"☐"} Show as % change<small>Off: every country on the same TFR axis</small></div>`+(st.cmp.length?`<div class="cat">Comparing</div>`+st.cmp.map(t=>`<div class="item act">${t} ${D[t].name}</div>`).join(""):"")+`<div class="cat">${st.iv==="a"?"Annual":"Monthly"} series</div>`+list.map(([t,d])=>`<div class="item" data-c="${t}">${t}<small>${d.name}</small></div>`).join("")}
+function buildCmp(){const q=$("csearch").value.toLowerCase();const list=Object.entries(D).filter(([t,d])=>t!==st.t&&d.ms===D[st.t].ms&&(st.iv==="a"?d.a:d.m)&&(!q||t.toLowerCase().includes(q)||d.name.toLowerCase().includes(q))).slice(0,40);
+ $("clist").innerHTML=`<div class="item ${st.cmpPct?"act":""}" data-pct="1">${st.cmpPct?"☑":"☐"} Show as % change<small>Off: every series on the same axis (same measure only)</small></div>`+(st.cmp.length?`<div class="cat">Comparing</div>`+st.cmp.map(t=>`<div class="item act">${t} ${D[t].name}</div>`).join(""):"")+`<div class="cat">${st.iv==="a"?"Annual":"Monthly"} series</div>`+list.map(([t,d])=>`<div class="item" data-c="${t}">${t}<small>${d.name}</small></div>`).join("")}
 $("clist").onclick=e=>{if(e.target.closest("[data-pct]")){st.cmpPct=!st.cmpPct;buildCmp();save();draw();return}const c=e.target.closest("[data-c]");if(c&&st.cmp.length<5&&!st.cmp.includes(c.dataset.c)){st.cmp.push(c.dataset.c);buildLegend();buildCmp();save();draw()}};$("csearch").oninput=buildCmp;
-function buildEvt(){$("elist").innerHTML=`<div class="item ${st.evt?"act":""}" data-evt="1">Show events on chart<small>Flags on the chart: hover or tap one for details</small></div>`+EVENTS.filter(e=>!e.who||e.who===st.t).map(e=>`<div class="item" data-ek="${e.k}" title="${e.d}">${e.lab}<small>${MON[e.k%12]} ${Math.floor(e.k/12)}${e.who?" · "+e.who:""}</small></div>`).join("")}
+function buildEvt(){$("elist").innerHTML=`<div class="item ${st.evt?"act":""}" data-evt="1">Show events on chart<small>Flags on the chart: hover or tap one for details</small></div>`+EVENTS.filter(e=>!e.who||e.who===D[st.t].g).map(e=>`<div class="item" data-ek="${e.k}" title="${e.d}">${e.lab}<small>${MON[e.k%12]} ${Math.floor(e.k/12)}${e.who?" · "+e.who:""}</small></div>`).join("")}
 $("elist").onclick=e=>{if(e.target.closest("[data-evt]")){st.evt=!st.evt;buildEvt();save();draw();return}const it=e.target.closest("[data-ek]");if(it){const k=+it.dataset.ek,i=S.K.findIndex(x=>x>=k-(S.iv==="a"?11:0));if(i>=0){st.evt=true;const span=view.i1-view.i0;if(i<view.i0||i>view.i1){view.i0=Math.max(0,i-Math.round(span/2));view.i1=view.i0+span}draw();const p=evPts.find(q=>q.e.k===k);if(p)showEv(p,true)}document.querySelectorAll(".drop").forEach(x=>x.style.display="none")}};
 document.querySelectorAll("[data-menu]").forEach(b=>b.onclick=e=>{e.stopPropagation();const m=$("drop-"+b.dataset.menu),open=m.style.display==="block";document.querySelectorAll(".drop").forEach(x=>x.style.display="none");if(!open){m.style.left=b.parentElement.offsetLeft+"px";m.style.display="block";({ind:buildInd,cmp:buildCmp,evt:buildEvt})[b.dataset.menu]()}});
 document.addEventListener("click",e=>{if(!e.target.closest(".drop"))document.querySelectorAll(".drop").forEach(x=>x.style.display="none");if(!e.target.closest(".tick"))$("sugg").style.display="none"});
 
 // ---------- ticker search ----------
-let sIdx=0;function sugg(){const q=$("tin").value.trim().toLowerCase().replace(/^\$/,"");const list=Object.entries(D).filter(([t,d])=>!q||t.toLowerCase().startsWith(q)||d.name.toLowerCase().includes(q)).sort((a,b)=>(b[0].toLowerCase()===q)-(a[0].toLowerCase()===q)||(!!b[1].m)-(!!a[1].m)).slice(0,40);
- $("sugg").innerHTML=list.map(([t,d],i)=>`<div data-t="${t}" class="${i===sIdx?"on":""}"><span>${t} · ${d.name}</span><small>${d.m?"M · ":""}A</small></div>`).join("");$("sugg").style.display=list.length?"block":"none";return list}
+let sIdx=0;function sugg(){const q=$("tin").value.trim().toLowerCase().replace(/^\$/,"");const list=Object.entries(D).filter(([t,d])=>!q||t.toLowerCase().startsWith(q)||t.toLowerCase().split("$").slice(1).join("$").startsWith(q)||d.name.toLowerCase().includes(q)).sort((a,b)=>(b[0].toLowerCase()===q)-(a[0].toLowerCase()===q)||(a[0].split("$").length-b[0].split("$").length)||a[0].localeCompare(b[0])).slice(0,60);
+ $("sugg").innerHTML=list.map(([t,d],i)=>`<div data-t="${t}" class="${i===sIdx?"on":""}"><span>${t} · ${d.name}</span><small>${(MS[d.ms]||{}).short||""}${d.m?" · M":""}</small></div>`).join("");$("sugg").style.display=list.length?"block":"none";return list}
 $("tin").oninput=()=>{sIdx=0;sugg()};$("tin").onfocus=()=>{sIdx=0;sugg()};
 $("tin").onkeydown=e=>{const l=sugg();if(e.key==="ArrowDown"){sIdx=Math.min(sIdx+1,l.length-1);sugg()}else if(e.key==="ArrowUp"){sIdx=Math.max(0,sIdx-1);sugg()}else if(e.key==="Enter"&&l[sIdx]){pick(l[sIdx][0])}};
 $("sugg").onclick=e=>{const d=e.target.closest("[data-t]");if(d)pick(d.dataset.t)};
-function pick(t){st.t=t;st.cmp=st.cmp.filter(x=>x!==t);drawings=[];$("tin").value="";$("sugg").style.display="none";$("tin").blur();breadthCache={};load()}
+function pick(t){const iv=D[t]&&D[t].m?"m":"a";if(iv!==st.iv){st.iv=iv;const L=iv==="a"?[5,10,20]:[12,36,60];let k=0;st.inds.forEach(x=>{if(x.id==="SMA"&&k<3)x.p=[L[k++]]})}st.t=t;st.cmp=st.cmp.filter(x=>x!==t&&D[x]&&D[x].ms===D[t].ms);drawings=[];$("tin").value="";$("sugg").style.display="none";$("tin").blur();breadthCache={};load()}
 
 // ---------- controls ----------
 $("ranges").innerHTML=["1Y","5Y","10Y","25Y","MAX"].map(r=>`<button data-r="${r}">${r==="MAX"?"Max":r}</button>`).join("");
@@ -226,7 +238,7 @@ function draw(){if(!S||!W)return;ctx.clearRect(0,0,W,Hh);document.querySelectorA
  geom={xOf,iOf,y,lo,hi,mainH,top,ph,bw,cmpMode,base,lh,lower};
  // grid + right axis
  ctx.font="11px -apple-system,Segoe UI,sans-serif";ctx.strokeStyle="#eef0f3";ctx.fillStyle="#56616d";ctx.lineWidth=1;
- for(const t of niceTicks(lo,hi,6)){const yy=Math.round(y(t))+.5;if(yy<top-1||yy>top+ph+1)continue;ctx.beginPath();ctx.moveTo(PADL,yy);ctx.lineTo(W-PADR,yy);ctx.stroke();ctx.fillText(cmpMode?t.toFixed(1)+"%":t.toFixed(t<10?2:0),W-PADR+6,yy+4)}
+ for(const t of niceTicks(lo,hi,6)){const yy=Math.round(y(t))+.5;if(yy<top-1||yy>top+ph+1)continue;ctx.beginPath();ctx.moveTo(PADL,yy);ctx.lineTo(W-PADR,yy);ctx.stroke();ctx.fillText(cmpMode?t.toFixed(1)+"%":fax(t),W-PADR+6,yy+4)}
  // time axis
  const yT=Hh-XAX+4;ctx.fillStyle="#56616d";let lastX=-99,lastY=null;
  for(const i of vis){const k=S.K[i],yr=Math.floor(k/12),mo=k%12,x=xOf(i);let lab=null;if(S.iv==="m"){if(nb>200?mo===0&&yr%(nb>400?5:2)===0:nb>48?mo===0:mo%3===0)lab=mo===0?["Jan",String(yr)]:[MON[mo],""]}else{const step=nb>60?10:nb>25?5:nb>12?2:1;if(yr%step===0)lab=[String(yr),""]}
@@ -236,7 +248,7 @@ function draw(){if(!S||!W)return;ctx.clearRect(0,0,W,Hh);document.querySelectorA
  if(volOn){ctx.strokeStyle="#e3e7ec";ctx.beginPath();ctx.moveTo(PADL,mainH-volH-4.5);ctx.lineTo(W-PADR,mainH-volH-4.5);ctx.stroke()}
  if(CALC.some(c=>c.def.inmain)){const vm=Math.max(...vis.map(i=>S.V[i]).filter(isFinite));const vh=volH;for(const i of vis){const v=S.V[i];if(!isFinite(v))continue;const h=v/vm*vh;ctx.fillStyle=S.C[i]>=S.O[i]?"rgba(42,138,62,.22)":"rgba(200,53,46,.22)";ctx.fillRect(xOf(i)-bw*.35,mainH-h,Math.max(1,bw*.7),h)}}
  // events
- evPts=[];if(st.evt)for(const e of EVENTS){if(e.who&&e.who!==st.t)continue;const i=S.K.findIndex(k=>k>=e.k-(S.iv==="a"?11:0));if(i<i0||i>i1||i<0)continue;const x=xOf(i);ctx.strokeStyle="rgba(122,78,168,.45)";ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,mainH);ctx.stroke();ctx.setLineDash([]);const fy=mainH-22,on=evOpen&&evOpen.e===e;ctx.fillStyle=on?"#4b2a75":"#7a4ea8";ctx.fillRect(x-1,fy,2,18);ctx.beginPath();ctx.moveTo(x+1,fy);ctx.lineTo(x+13,fy+5);ctx.lineTo(x+1,fy+10);ctx.closePath();ctx.fill();evPts.push({x,y:fy+5,e})}
+ evPts=[];if(st.evt)for(const e of EVENTS){if(e.who&&e.who!==D[st.t].g)continue;const i=S.K.findIndex(k=>k>=e.k-(S.iv==="a"?11:0));if(i<i0||i>i1||i<0)continue;const x=xOf(i);ctx.strokeStyle="rgba(122,78,168,.45)";ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,mainH);ctx.stroke();ctx.setLineDash([]);const fy=mainH-22,on=evOpen&&evOpen.e===e;ctx.fillStyle=on?"#4b2a75":"#7a4ea8";ctx.fillRect(x-1,fy,2,18);ctx.beginPath();ctx.moveTo(x+1,fy);ctx.lineTo(x+13,fy+5);ctx.lineTo(x+1,fy+10);ctx.closePath();ctx.fill();evPts.push({x,y:fy+5,e})}
  // bands (BB)
  ups.filter(c=>c.def.band).forEach(c=>{const u=c.out[1].v,l=c.out[2].v;ctx.fillStyle="rgba(27,111,168,.07)";ctx.beginPath();let st0=true;for(const i of vis){if(!isFinite(u[i]))continue;st0?ctx.moveTo(xOf(i),y(u[i])):ctx.lineTo(xOf(i),y(u[i]));st0=false}for(const i of [...vis].reverse()){if(isFinite(l[i]))ctx.lineTo(xOf(i),y(l[i]))}ctx.fill()});
  // price
@@ -250,12 +262,12 @@ function draw(){if(!S||!W)return;ctx.clearRect(0,0,W,Hh);document.querySelectorA
  // overlays
  if(!cmpMode)ups.forEach(c=>c.out.forEach(o=>{ctx.strokeStyle=o.col||"#888";ctx.fillStyle=o.col||"#888";ctx.lineWidth=c.x.id==="REPL"?1:1.5;if(c.x.id==="REPL")ctx.setLineDash([6,4]);if(c.def.dots){for(const i of vis)if(isFinite(o.v[i])){ctx.beginPath();ctx.arc(xOf(i),y(o.v[i]),Math.max(1.2,Math.min(2.5,bw*.25)),0,7);ctx.fill()}}else{ctx.beginPath();let s0=true;for(const i of vis){const v=o.v[i];if(!isFinite(v)){s0=true;continue}s0?ctx.moveTo(xOf(i),y(v)):ctx.lineTo(xOf(i),y(v));s0=false}ctx.stroke()}ctx.setLineDash([]);ctx.lineWidth=1}));
  // target
- if(showT){const lastI=n-1,x0=xOf(lastI),wy=+tg.window.slice(-4),mid=wy-2,kT=mid*12+6,stepsK=(kT-S.K[lastI])/(S.iv==="m"?1:12),x1=xOf(lastI+stepsK);ctx.fillStyle="rgba(122,78,168,.10)";ctx.beginPath();ctx.moveTo(x0,y(S.C[lastI]));ctx.lineTo(x1,y(tg.hi80));ctx.lineTo(x1,y(tg.lo80));ctx.closePath();ctx.fill();ctx.strokeStyle="#7a4ea8";ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(x0,y(S.C[lastI]));ctx.lineTo(x1,y(tg.target));ctx.stroke();ctx.setLineDash([]);ctx.fillStyle="#7a4ea8";ctx.beginPath();ctx.arc(x1,y(tg.target),4,0,7);ctx.fill();ctx.font="11px sans-serif";ctx.fillText(`Target ${tg.target} (${tg.window})`,Math.min(x1+6,W-PADR-130),y(tg.target)-6)}
+ if(showT){const lastI=n-1,x0=xOf(lastI),wy=+tg.window.slice(-4),mid=tg.window.includes("-")?wy-2:wy,kT=mid*12+6,stepsK=(kT-S.K[lastI])/(S.iv==="m"?1:12),x1=xOf(lastI+stepsK);ctx.fillStyle="rgba(122,78,168,.10)";ctx.beginPath();ctx.moveTo(x0,y(S.C[lastI]));ctx.lineTo(x1,y(tg.hi80));ctx.lineTo(x1,y(tg.lo80));ctx.closePath();ctx.fill();ctx.strokeStyle="#7a4ea8";ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(x0,y(S.C[lastI]));ctx.lineTo(x1,y(tg.target));ctx.stroke();ctx.setLineDash([]);ctx.fillStyle="#7a4ea8";ctx.beginPath();ctx.arc(x1,y(tg.target),4,0,7);ctx.fill();ctx.font="11px sans-serif";ctx.fillText(`Target ${fv(tg.target)} (${tg.window})`,Math.min(x1+6,W-PADR-130),y(tg.target)-6)}
  // drawings
  for(const d of drawings)drawShape(d);if(drag&&drag.tmp)drawShape(drag.tmp);
  ctx.restore();
  // last price tag
- const lc=tr2(S.C[n-1]);if(lc>=lo&&lc<=hi){const yy=y(lc);ctx.fillStyle="#1b5f8c";ctx.fillRect(W-PADR+2,yy-9,PADR-4,18);ctx.fillStyle="#fff";ctx.fillText(cmpMode?lc.toFixed(2)+"%":S.C[n-1].toFixed(3),W-PADR+6,yy+4)}
+ const lc=tr2(S.C[n-1]);if(lc>=lo&&lc<=hi){const yy=y(lc);ctx.fillStyle="#1b5f8c";ctx.fillRect(W-PADR+2,yy-9,PADR-4,18);ctx.fillStyle="#fff";ctx.fillText(cmpMode?lc.toFixed(2)+"%":ftag(S.C[n-1]),W-PADR+6,yy+4)}
  // zoom buttons
  let z=$("zoomctl");if(!z){z=document.createElement("div");z.id="zoomctl";z.className="zoom";z.innerHTML='<button data-z="out" aria-label="Zoom out">−</button><button data-z="in" aria-label="Zoom in">+</button>';$("canvasbox").appendChild(z);z.addEventListener("pointerup",e=>{const b=e.target.closest("[data-z]");if(!b)return;e.preventDefault();zoom(b.dataset.z==="in"?.8:1.25,(view.i0+view.i1)/2)})}z.style.left=(PADL+cw/2-34)+"px";z.style.top=(mainH-volH-40)+"px";
  // lower panes
@@ -267,14 +279,14 @@ function draw(){if(!S||!W)return;ctx.clearRect(0,0,W,Hh);document.querySelectorA
   const hd=document.createElement("div");hd.className="panehead";hd.style.top=(y0+2)+"px";const idx=st.inds.indexOf(c.x),hi2=hover>=0?hover:n-1;hd.innerHTML=`<span style="color:#1b6fa8">${c.def.name.replace(/ \(.*\)$/,"")}${c.x.p.length?" ("+c.x.p.join(", ")+")":""}</span> `+c.out.map(o=>`<b style="color:${o.col}">${o.n}:</b> ${f3(o.v[hi2])}`).join(" ")+`<span class="x" data-del="${idx}">×</span>`;hd.onpointerup=e=>{if(e.target.dataset.del!==undefined){st.inds.splice(+e.target.dataset.del,1);buildLegend();save();draw()}else editParams(idx)};$("canvasbox").appendChild(hd)});
  // crosshair
  if(hover>=0&&hover<n&&geom.mx!==undefined){const x=xOf(hover);ctx.strokeStyle="#55606b";ctx.setLineDash(tool==="cross"?[]:[3,3]);ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,Hh-XAX);ctx.stroke();if(tool==="cross"||geom.my<mainH){ctx.beginPath();ctx.moveTo(PADL,geom.my);ctx.lineTo(W-PADR,geom.my);ctx.stroke()}ctx.setLineDash([]);const lab=S.X[hover];ctx.font="11px sans-serif";const tw=ctx.measureText(lab).width+12;ctx.fillStyle="#1b5f8c";ctx.fillRect(x-tw/2,Hh-XAX+2,tw,17);ctx.fillStyle="#fff";ctx.textAlign="center";ctx.fillText(lab,x,Hh-XAX+14);ctx.textAlign="left";
-  if(geom.my<mainH){const v=hi-(geom.my-top)/ph*(hi-lo);ctx.fillStyle="#56616d";ctx.fillRect(W-PADR+2,geom.my-9,PADR-4,18);ctx.fillStyle="#fff";ctx.fillText(cmpMode?v.toFixed(2)+"%":v.toFixed(3),W-PADR+6,geom.my+4)}}
- const hI=hover>=0&&hover<n?hover:n-1;$("ohlc").innerHTML=`<span style="margin-right:12px">${S.X[hI]}</span>Prev <b>${S.O[hI].toFixed(3)}</b>High <b style="color:var(--up)">${S.H[hI].toFixed(3)}</b>Low <b style="color:var(--down)">${S.L[hI].toFixed(3)}</b>TFR <b>${S.C[hI].toFixed(3)}</b>Births <b>${isFinite(S.V[hI])?Math.round(S.V[hI]).toLocaleString()+(S.iv==="a"?"k":""):"–"}</b>${S.raw&&S.raw[hI]!=null?`Month's own TFR <b>${S.raw[hI].toFixed(2)}</b>`:""}`;
+  if(geom.my<mainH){const v=hi-(geom.my-top)/ph*(hi-lo);ctx.fillStyle="#56616d";ctx.fillRect(W-PADR+2,geom.my-9,PADR-4,18);ctx.fillStyle="#fff";ctx.fillText(cmpMode?v.toFixed(2)+"%":ftag(v),W-PADR+6,geom.my+4)}}
+ const hI=hover>=0&&hover<n?hover:n-1;$("ohlc").innerHTML=`<span style="margin-right:12px">${S.X[hI]}</span>Open <b>${fv(S.O[hI])}</b>High <b style="color:var(--up)">${fv(S.H[hI])}</b>Low <b style="color:var(--down)">${fv(S.L[hI])}</b>${meas().short} <b>${fv(S.C[hI])}</b>${isFinite(S.V[hI])?`${meas().vol} <b>${Math.round(S.V[hI]).toLocaleString()+(S.iv==="a"?"k":"")}</b>`:""}${S.raw&&S.raw[hI]!=null?`Month's own TFR <b>${S.raw[hI].toFixed(2)}</b>`:""}`;
 }
 function drawShape(d){const{xOf,y}=geom;const vy=v=>y(v);ctx.strokeStyle="#1b6fa8";ctx.lineWidth=1.5;ctx.beginPath();
  if(d.type==="trend"){ctx.moveTo(xOf(d.a.i),vy(d.a.v));ctx.lineTo(xOf(d.b.i),vy(d.b.v));ctx.stroke()}
- else if(d.type==="hline"){ctx.moveTo(PADL,vy(d.a.v));ctx.lineTo(W-PADR,vy(d.a.v));ctx.stroke();ctx.fillStyle="#1b6fa8";ctx.font="11px sans-serif";ctx.fillText(d.a.v.toFixed(3),PADL+4,vy(d.a.v)-3)}
+ else if(d.type==="hline"){ctx.moveTo(PADL,vy(d.a.v));ctx.lineTo(W-PADR,vy(d.a.v));ctx.stroke();ctx.fillStyle="#1b6fa8";ctx.font="11px sans-serif";ctx.fillText(fv(d.a.v),PADL+4,vy(d.a.v)-3)}
  else if(d.type==="rect"){ctx.fillStyle="rgba(27,111,168,.08)";const x=xOf(d.a.i),w=xOf(d.b.i)-x,yy=vy(d.a.v),h=vy(d.b.v)-yy;ctx.fillRect(x,yy,w,h);ctx.strokeRect(x,yy,w,h)}
- else if(d.type==="fib"){const lv=[0,.236,.382,.5,.618,.786,1];ctx.font="10px sans-serif";for(const f of lv){const v=d.a.v+(d.b.v-d.a.v)*f,yy=vy(v);ctx.strokeStyle="rgba(27,111,168,.6)";ctx.beginPath();ctx.moveTo(xOf(d.a.i),yy);ctx.lineTo(xOf(d.b.i),yy);ctx.stroke();ctx.fillStyle="#1b6fa8";ctx.fillText(`${(f*100).toFixed(1)}%  ${v.toFixed(3)}`,xOf(Math.max(d.a.i,d.b.i))+4,yy+3)}}
+ else if(d.type==="fib"){const lv=[0,.236,.382,.5,.618,.786,1];ctx.font="10px sans-serif";for(const f of lv){const v=d.a.v+(d.b.v-d.a.v)*f,yy=vy(v);ctx.strokeStyle="rgba(27,111,168,.6)";ctx.beginPath();ctx.moveTo(xOf(d.a.i),yy);ctx.lineTo(xOf(d.b.i),yy);ctx.stroke();ctx.fillStyle="#1b6fa8";ctx.fillText(`${(f*100).toFixed(1)}%  ${fv(v)}`,xOf(Math.max(d.a.i,d.b.i))+4,yy+3)}}
  ctx.lineWidth=1}
 function evHit(x,y){let best=null,bd=22;for(const p of evPts){const d=Math.hypot(p.x+5-x,p.y-y);if(d<bd){bd=d;best=p}}return best}
 function showEv(p,pin){const c=$("evcard");if(!p){if(!evOpen||!evOpen.pin){c.style.display="none";evOpen=null}return}evOpen={e:p.e,pin};const e=p.e;c.innerHTML=`<b>${e.lab}</b><small>${MON[e.k%12]} ${Math.floor(e.k/12)}${e.who?" · "+e.who:""}</small><div>${e.d}</div>`;c.style.display="block";const w=c.offsetWidth;c.style.left=Math.max(4,Math.min(p.x-w/2,W-w-4))+"px";c.style.top=Math.max(4,p.y-c.offsetHeight-14)+"px"}

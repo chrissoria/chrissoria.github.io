@@ -15,7 +15,7 @@ redirect_from:
 
 <a href="/capitol-world-map/">Capitol World</a>: A pixel-art map of American government. It shows where every active bill sits in Congress and in the California Legislature, how San Diego's county board and city council voted, and a map of every state, county and city. Built on public datasets that refresh daily.
 
-<a href="/fertility-terminal-chart/">Fertility Terminal</a>: A trading-style chart of fertility, with every country as a ticker, its total fertility rate as the price and births as volume, and the full set of technical indicators. Monthly data for about 30 countries and annual data for every country since 1950.
+<a href="/demographic-terminal/">Demographic Terminal</a>: A trading-style chart of demographic series, with tickers like TFR$USA, E0$JPN, POP$NYC and POP$NYC$SHELTERS: fertility, life expectancy and population for every country, US states, and New York City, with the full set of technical indicators and model forecasts as targets.
 
 ## Algorithms
 
